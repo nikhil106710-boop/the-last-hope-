@@ -319,32 +319,109 @@ mountain.position.set((Math.random()-.5)*300,15,-160-Math.random()*100);
 scene.add(mountain);
 }
 
+  
 // Floating dust
 const particleGeo=new THREE.BufferGeometry();
 const positions=[];
+
 for(let i=0;i<700;i++){
-positions.push((Math.random()-.5)*180,Math.random()*30,-Math.random()*150);
+  positions.push(
+    (Math.random()-.5)*180,
+    Math.random()*30,
+    -Math.random()*150
+  );
 }
-particleGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+
+particleGeo.setAttribute(
+  'position',
+  new THREE.Float32BufferAttribute(positions,3)
+);
+
 const particles=new THREE.Points(
-particleGeo,new THREE.PointsMaterial({
-color:0xe6e1cc,size:.13,transparent:true,opacity:.5
-}));
+  particleGeo,
+  new THREE.PointsMaterial({
+    color:0xe6e1cc,
+    size:.13,
+    transparent:true,
+    opacity:.5
+  })
+);
+
 scene.add(particles);
 
 // Render
 function animate(){
-requestAnimationFrame(animate);
-particles.rotation.y+=.00004;
-renderer.render(scene,camera);
+  requestAnimationFrame(animate);
+  particles.rotation.y+=.00004;
+  renderer.render(scene,camera);
 }
 animate();
 
 addEventListener('resize',()=>{
-camera.aspect=innerWidth/innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
 });
 </script>
+
+<!-- MOBILE CONTROLS -->
+<div id="mobile-controls">
+  <div id="joystick">
+    <div id="stick"></div>
+  </div>
+  <div id="actions">
+    <button id="jump">JUMP</button>
+    <button id="run">RUN</button>
+  </div>
+</div>
+
+<style>
+#mobile-controls{
+  position:fixed;
+  inset:0;
+  z-index:20;
+  pointer-events:none;
+}
+#joystick{
+  position:absolute;
+  bottom:35px;
+  left:30px;
+  width:115px;
+  height:115px;
+  border-radius:50%;
+  background:#ffffff33;
+  border:2px solid #ffffff99;
+  pointer-events:auto;
+  touch-action:none;
+}
+#stick{
+  position:absolute;
+  width:48px;
+  height:48px;
+  left:32px;
+  top:32px;
+  border-radius:50%;
+  background:#dcecff;
+}
+#actions{
+  position:absolute;
+  bottom:45px;
+  right:25px;
+  display:flex;
+  gap:12px;
+  pointer-events:auto;
+}
+#actions button{
+  width:68px;
+  height:68px;
+  border:2px solid white;
+  border-radius:50%;
+  background:#243c59cc;
+  color:white;
+  font-weight:bold;
+  touch-action:none;
+}
+</style>
+
 </body>
 </html>
