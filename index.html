@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -349,13 +348,235 @@ const particles=new THREE.Points(
 
 scene.add(particles);
 
-// Render
-function animate(){
-  requestAnimationFrame(animate);
-  particles.rotation.y+=.00004;
-  renderer.render(scene,camera);
+
+// ===== THE LAST HOPE: PLAYER SYSTEM =====
+
+const player = new THREE.Group();
+scene.add(player);
+player.position.set(0, 0, 15);
+
+// Materials
+const jacketMat = mat(0x70452d);
+const greenMat = mat(0x405e38);
+const pantsMat = mat(0x30383b);
+const skinMat = mat(0xe0ad86);
+const bootMat = mat(0x29231f);
+const whiteMat = mat(0xe1dfd5;
+
+// Helper for body parts
+function part(parent, geometry, material, x, y, z) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
 }
+
+// Torso
+part(player, new THREE.BoxGeometry(1.15, 1.5, .65),
+  jacketMat, 0, 2.35, 0);
+
+// Shirt
+part(player, new THREE.BoxGeometry(.65, 1.25, .68),
+  whiteMat, 0, 2.35, -.02);
+
+// Green shoulder cape
+const cape = part(player,
+  new THREE.BoxGeometry(1.5, 1.7, .12),
+  greenMat, 0, 2.25, .42);
+cape.rotation.x = -.12;
+
+// Head
+part(player, new THREE.SphereGeometry(.38, 16, 16),
+  skinMat, 0, 3.45, 0);
+
+// Hair
+part(player, new THREE.SphereGeometry(.4, 12, 10),
+  bootMat, 0, 3.67, -.06);
+
+// Eyes
+for (const x of [-.14, .14]) {
+  part(player, new THREE.SphereGeometry(.045, 8, 8),
+    bootMat, x, 3.48, -.34);
+}
+
+// Arms
+const arms = [];
+for (const side of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.position.set(side * .72, 2.85, 0);
+  player.add(pivot);
+
+  part(pivot, new THREE.CapsuleGeometry(.17, .65, 4, 8),
+    jacketMat, 0, -.45, 0);
+
+  part(pivot, new THREE.SphereGeometry(.16, 8, 8),
+    bootMat, 0, -.92, 0);
+
+  arms.push(pivot);
+}
+
+// Legs
+const legs = [];
+for (const side of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.position.set(side * .3, 1.65, 0);
+  player.add(pivot);
+
+  part(pivot, new THREE.CapsuleGeometry(.2, .65, 4, 8),
+    pantsMat, 0, -.48, 0);
+
+  part(pivot, new THREE.BoxGeometry(.42, .28, .7),
+    bootMat, 0, -1, -.13);
+
+  legs.push(pivot);
+}
+
+// Sword on back
+const sword = part(player,
+  new THREE.BoxGeometry(.13, 1.7, .12),
+  mat(0xb9c4c7), .8, 2.4, .3);
+sword.rotation.z = -.35;
+
+// ===== MOBILE CONTROLS =====
+
+const joystick = document.getElementById("joystick");
+const stick = document.getElementById("stick");
+const jumpButton = document.getElementById("jump");
+const runButton = document.getElementById("run");
+
+let joyX = 0;
+let joyY = 0;
+let running = false;
+let jumping = false;
+let jumpVelocity = 0;
+let walkTime = 0;
+
+joystick.addEventListener("pointerdown", e => {
+  joystick.setPointerCapture(e.pointerId);
+  moveStick(e);
+});
+
+joystick.addEventListener("pointermove", e => {
+  if (joystick.hasPointerCapture(e.pointerId)) moveStick(e);
+});
+
+function moveStick(e) {
+  const rect = joystick.getBoundingClientRect();
+  const dx = e.clientX - (rect.left + rect.width / 2);
+  const dy = e.clientY - (rect.top + rect.height / 2);
+  const max = 34;
+  const distance = Math.hypot(dx, dy);
+  const scale = Math.min(1, max / Math.max(distance, 1));
+
+  const x = dx * scale;
+  const y = dy * scale;
+
+  stick.style.left = (32 + x) + "px";
+  stick.style.top = (32 + y) + "px";
+
+  joyX = x / max;
+  joyY = y / max;
+}
+
+function resetStick() {
+  joyX = 0;
+  joyY = 0;
+  stick.style.left = "32px";
+  stick.style.top = "32px";
+}
+
+joystick.addEventListener("pointerup", resetStick);
+joystick.addEventListener("pointercancel", resetStick);
+
+runButton.addEventListener("pointerdown", () => running = true);
+runButton.addEventListener("pointerup", () => running = false);
+runButton.addEventListener("pointercancel", () => running = false);
+runButton.addEventListener("pointerleave", () => running = false);
+
+jumpButton.addEventListener("pointerdown", () => {
+  if (!jumping) {
+    jumping = true;
+    jumpVelocity = 8;
+  }
+});
+
+// ===== PLAYER UPDATE =====
+
+const clock = new THREE.Clock();
+
+function updatePlayer(dt) {
+  const forward = -joyY;
+  const sideways = joyX;
+
+  const moving = Math.abs(forward) + Math.abs(sideways) > .12;
+  const speed = running ? 12 : 6;
+
+  if (moving) {
+    const length = Math.hypot(sideways, forward);
+    const dx = sideways / length;
+    const dz = forward / length;
+
+    player.position.x += dx * speed * dt;
+    player.position.z -= dz * speed * dt;
+
+    player.rotation.y = Math.atan2(dx, dz);
+
+    walkTime += dt * (running ? 13 : 8);
+    const swing = Math.sin(walkTime) * .65;
+
+    legs[0].rotation.x = swing;
+    legs[1].rotation.x = -swing;
+    arms[0].rotation.x = -swing;
+    arms[1].rotation.x = swing;
+  } else {
+    legs.forEach(l => l.rotation.x *= .8);
+    arms.forEach(a => a.rotation.x *= .8);
+  }
+
+  if (jumping) {
+    player.position.y += jumpVelocity * dt;
+    jumpVelocity -= 20 * dt;
+
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      jumping = false;
+      jumpVelocity = 0;
+    }
+  }
+
+  // Third-person camera
+  const targetCamera = new THREE.Vector3(
+    player.position.x,
+    player.position.y + 6,
+    player.position.z + 12
+  );
+
+  camera.position.lerp(targetCamera, Math.min(1, dt * 5));
+
+  camera.lookAt(
+    player.position.x,
+    player.position.y + 2,
+    player.position.z - 3
+  );
+}
+
+// ===== GAME LOOP =====
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), .05);
+
+  updatePlayer(dt);
+  particles.rotation.y += .00004;
+
+  renderer.render(scene, camera);
+}
+
 animate();
+
 
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
